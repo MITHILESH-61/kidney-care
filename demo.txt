@@ -1,0 +1,396 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import {
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  Droplets,
+  Heart,
+  Info,
+  Loader2,
+  Ruler,
+  Scale,
+  TestTube,
+  Beaker,
+} from "lucide-react";
+
+/* -------------------- INPUT FIELD CONFIG -------------------- */
+
+const inputFields = [
+  {
+    id: "age",
+    label: "Age",
+    placeholder: "e.g., 45",
+    unit: "years",
+    icon: Activity,
+    info: "Your age in years",
+    category: "demographic",
+    dataType: "int",
+  },
+  {
+    id: "height",
+    label: "Height",
+    placeholder: "e.g., 168.0",
+    unit: "cm",
+    icon: Ruler,
+    info: "Your height in centimeters",
+    category: "demographic",
+    dataType: "float",
+  },
+  {
+    id: "weight",
+    label: "Weight",
+    placeholder: "e.g., 75.0",
+    unit: "kg",
+    icon: Scale,
+    info: "Your weight in kilograms",
+    category: "demographic",
+    dataType: "float",
+  },
+  {
+    id: "systolicBP",
+    label: "Systolic BP",
+    placeholder: "e.g., 150",
+    unit: "mmHg",
+    icon: Heart,
+    info: "Upper blood pressure reading",
+    category: "vital",
+    dataType: "int",
+  },
+  {
+    id: "diastolicBP",
+    label: "Diastolic BP",
+    placeholder: "e.g., 95",
+    unit: "mmHg",
+    icon: Heart,
+    info: "Lower blood pressure reading",
+    category: "vital",
+    dataType: "int",
+  },
+  {
+    id: "fastingSugar",
+    label: "Fasting Sugar",
+    placeholder: "e.g., 135.0",
+    unit: "mg/dL",
+    icon: Droplets,
+    info: "Fasting blood glucose level",
+    category: "metabolic",
+    dataType: "float",
+  },
+  {
+    id: "postPrandialSugar",
+    label: "Post-Prandial Sugar",
+    placeholder: "e.g., 180.0",
+    unit: "mg/dL",
+    icon: Droplets,
+    info: "Blood sugar after eating",
+    category: "metabolic",
+    dataType: "float",
+  },
+  {
+    id: "hemoglobin",
+    label: "Hemoglobin",
+    placeholder: "e.g., 12.4",
+    unit: "g/dL",
+    icon: Droplets,
+    info: "Hemoglobin level",
+    category: "metabolic",
+    dataType: "float",
+  },
+  {
+    id: "serumUrea",
+    label: "Serum Urea",
+    placeholder: "e.g., 55.0",
+    unit: "mg/dL",
+    icon: TestTube,
+    info: "Blood urea level",
+    category: "kidney",
+    dataType: "float",
+  },
+  {
+    id: "serumCreatinine",
+    label: "Creatinine",
+    placeholder: "e.g., 2.2",
+    unit: "mg/dL",
+    icon: TestTube,
+    info: "Blood creatinine level",
+    category: "kidney",
+    dataType: "float",
+  },
+  {
+    id: "eGFR",
+    label: "eGFR",
+    placeholder: "e.g., 52.0 (optional)",
+    unit: "mL/min",
+    icon: Activity,
+    info: "Estimated Glomerular Filtration Rate",
+    optional: true,
+    category: "kidney",
+    dataType: "float",
+  },
+  {
+    id: "urineAlbumin",
+    label: "Urine Albumin",
+    placeholder: "e.g., 40.0",
+    unit: "mg/L",
+    icon: Beaker,
+    info: "Urine albumin level",
+    category: "kidney",
+    dataType: "float",
+  },
+  {
+    id: "sodium",
+    label: "Sodium",
+    placeholder: "e.g., 130.0",
+    unit: "mEq/L",
+    icon: Beaker,
+    info: "Blood sodium concentration",
+    category: "electrolyte",
+    dataType: "float",
+  },
+  {
+    id: "potassium",
+    label: "Potassium",
+    placeholder: "e.g., 5.3",
+    unit: "mEq/L",
+    icon: Beaker,
+    info: "Blood potassium concentration",
+    category: "electrolyte",
+    dataType: "float",
+  },
+  {
+    id: "chloride",
+    label: "Chloride",
+    placeholder: "e.g., 112.0",
+    unit: "mEq/L",
+    icon: Beaker,
+    info: "Blood chloride concentration",
+    category: "electrolyte",
+    dataType: "float",
+  },
+  {
+    id: "calcium",
+    label: "Calcium",
+    placeholder: "e.g., 8.4",
+    unit: "mg/dL",
+    icon: TestTube,
+    info: "Blood calcium concentration",
+    category: "electrolyte",
+    dataType: "float",
+  },
+  {
+    id: "phosphorus",
+    label: "Phosphorus",
+    placeholder: "e.g., 5.0",
+    unit: "mg/dL",
+    icon: TestTube,
+    info: "Blood phosphorus concentration",
+    category: "electrolyte",
+    dataType: "float",
+  },
+];
+
+/* -------------------- CATEGORY CONFIG -------------------- */
+
+const categoryConfig = {
+  demographic: { label: "Demographic & Anthropometric", icon: Activity },
+  vital: { label: "Vital Signs", icon: Heart },
+  metabolic: { label: "Metabolic Parameters", icon: Droplets },
+  kidney: { label: "Kidney Function", icon: TestTube },
+  electrolyte: { label: "Electrolytes", icon: Beaker },
+};
+
+const categoryOrder = [
+  "demographic",
+  "vital",
+  "metabolic",
+  "kidney",
+  "electrolyte",
+];
+
+/* -------------------- COMPONENT -------------------- */
+
+const Prediction = () => {
+  const [formData, setFormData] = useState({});
+  const [errors, setErrors] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+  };
+
+  const validateForm = () => {
+    let valid = true;
+    const newErrors = {};
+
+    inputFields.forEach((field) => {
+      if (field.optional && !formData[field.id]) return;
+      if (!formData[field.id]) {
+        newErrors[field.id] = "This field is required";
+        valid = false;
+      } else if (isNaN(Number(formData[field.id]))) {
+        newErrors[field.id] = "Enter a valid number";
+        valid = false;
+      }
+    });
+
+    setErrors(newErrors);
+    return valid;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    setIsLoading(true);
+    setResult(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke("predict-ckd", {
+        body: formData,
+      });
+
+      if (error) {
+        toast.error("Prediction failed");
+        setIsLoading(false);
+        return;
+      }
+
+      setResult(data);
+    } catch {
+      toast.error("Something went wrong");
+    }
+
+    setIsLoading(false);
+  };
+
+  const groupedFields = inputFields.reduce((acc, field) => {
+    acc[field.category] = acc[field.category] || [];
+    acc[field.category].push(field);
+    return acc;
+  }, {});
+
+  return (
+    <>
+     <div className="flex-1 pt-16 md:pt-20">
+    <section className="section-padding gradient-hero-bg relative overflow-hidden">
+        <div className="container-max relative z-10">
+          <div className="max-w-3xl mx-auto text-center">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/20 text-primary border border-primary/30 mb-6">
+              <Activity className="w-4 h-4" />
+              <span className="text-sm font-medium">AI Prediction Tool</span>
+            </div>
+            <h1 className="text-4xl md:text-5xl font-bold text-primary-foreground mb-6">
+              CKD Risk Prediction
+            </h1>
+            <p className="text-lg text-primary-foreground/80 leading-relaxed">
+              Enter your medical parameters below to assess your kidney health risk using our AI-powered prediction system.
+            </p>
+          </div>
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background to-transparent" />
+      </section>
+
+      <section className="section-padding">
+        <div className="container-max max-w-5xl mx-auto">
+          {!result ? (
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {categoryOrder.map((category) => {
+                const config = categoryConfig[category];
+                const fields = groupedFields[category];
+                if (!fields) return null;
+
+                return (
+                  <div key={category} className="glass-card p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <config.icon className="w-5 h-5 text-primary" />
+                      <h3 className="font-semibold">{config.label}</h3>
+                    </div>
+
+                    <div className="grid md:grid-cols-3 gap-6">
+                      {fields.map((field) => (
+                        <div key={field.id} className="space-y-2">
+                          <Label htmlFor={field.id}>
+                            {field.label}
+                          </Label>
+                          <Input
+                            id={field.id}
+                            name={field.id}
+                            type="number"
+                            step={field.dataType === "int" ? "1" : "0.1"}
+                            value={formData[field.id] || ""}
+                            onChange={handleInputChange}
+                            placeholder={field.placeholder}
+                          />
+                          {errors[field.id] && (
+                            <p className="text-xs text-destructive">
+                              {errors[field.id]}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div className="text-center">
+                <Button
+                  type="submit"
+                  variant="hero"
+                  size="lg"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    <>
+                      Predict CKD Risk
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              <p className="text-xs text-muted-foreground text-center">
+                <AlertCircle className="w-3 h-3 inline mr-1" />
+                This is not a medical diagnosis.
+              </p>
+            </form>
+          ) : (
+            <PredictionResult {...result} formData={formData} />
+          )}
+        </div>
+      </section>
+
+       </div>
+    </>
+  );
+};
+
+export default Prediction;
+
+
+
+
+
+
+
+
+
+
+
+
+
+//dite page
+
+
